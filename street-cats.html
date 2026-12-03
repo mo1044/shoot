@@ -1044,7 +1044,20 @@ function build(c){
       const tg=new T3.TubeGeometry(new T3.CatmullRomCurve3(pts),24,0.036,8,false);hc.add(M(tg,c.hair,0.01));
       const bead=ball(0.034,k%2?0xe8c24a:0xc9ced6,0.008);bead.position.copy(pts[pts.length-1]);hc.add(bead);}});
   }
-  if(c.style==='mane'){ // lion mane: a big soft halo behind the face + rounded locks around its edge
+  if(c.style==='mane'&&c.maneV2){ // cut-in mane: white crown of the head, shaggy orange locks framing the face, long beard on the chest
+    const halo=M(new T3.SphereGeometry(R*1.2,32,20),c.hair2,0.02);halo.scale.set(0.36,0.78,0.98);halo.position.set(-0.2,-0.14,0);hc.add(halo);
+    const cone=new T3.ConeGeometry(1,1,7,1);cone.translate(0,0.5,0);
+    const tuft=(az,el,len,w,col,down,out)=>{const p=onHead(R*(out||0.98),az,el,0);const t=M(cone,col,0.014);t.position.copy(p);
+      const d=p.clone().normalize();d.y-=down;d.normalize();t.quaternion.setFromUnitVectors(V(0,1,0),d);t.scale.set(w,len,w*0.8);hc.add(t);};
+    [1,-1].forEach(sd=>{
+      for(let k=0;k<7;k++){const u=k/6,el=0.55-u*1.45,az=sd*(1.42+0.18*Math.sin(u*Math.PI));tuft(az,el,0.3+0.12*u,0.15,c.hair2,0.9+u*0.9);}
+      for(let k=0;k<7;k++){const u=k/6,el=0.42-u*1.4,az=sd*(1.25+0.12*Math.sin(u*Math.PI));tuft(az,el,0.26+0.1*u,0.13,c.hair,1.0+u*1.0,1.0);}
+      tuft(sd*1.05,0.8,0.16,0.08,c.hair,0.3);tuft(sd*1.75,0.62,0.24,0.13,c.hair2,0.6);tuft(sd*2.3,0.3,0.28,0.15,c.hair2,1.0);tuft(sd*2.6,-0.2,0.3,0.15,c.hair2,1.3);});
+    // beard: points down over the chest
+    for(let k=0;k<9;k++){const u=k/8-0.5,az=u*1.5,el=-0.95-0.12*Math.cos(u*Math.PI);tuft(az,el,0.5-Math.abs(u)*0.22,0.15,k%2?c.hair:c.hair2,2.2,0.96);}
+    for(let k=0;k<5;k++){const u=k/4-0.5,az=u*0.9;tuft(az,-1.2,0.62-Math.abs(u)*0.2,0.14,c.hair,2.8,0.92);}
+  }
+  else if(c.style==='mane'){ // lion mane: a big soft halo behind the face + rounded locks around its edge
     hc.add(cap(1.1,0.2,c.hair));
     const halo=M(new T3.SphereGeometry(R*1.28,36,24),c.hair2,0.022);halo.scale.set(0.62,1.0,1.08);halo.position.set(-0.2,-0.02,0);hc.add(halo);
     const lock=new T3.SphereGeometry(0.15,16,12);
@@ -1105,7 +1118,7 @@ function build(c){
     const capG=PL.cap.b({cols:[cc,cb,c.capBand!=null?hx(c.capBand):shadeHex(cc,0.7),'#ffffff'],o:{back:!c.capFwd,tilt:c.capFwd?-12:14,curve:1,logo:'',lift:-0.01}},R);capG.userData.legacyCap=1;hc.add(capG);}
   if(c.beanie){const bg=new T3.Group();bg.rotation.z=0.2;bg.scale.set(1.0,1.2,1.0);bg.position.y=-0.02;hc.add(bg);
     bg.add(M(deformHead(new T3.SphereGeometry(R*1.075,40,20,0,Math.PI*2,0,1.3)),c.beanie,0.022));
-    const cuffG=deformHead(new T3.SphereGeometry(R*1.14,40,8,0,Math.PI*2,1.0,0.42));bg.add(M(cuffG,new T3.Color(c.beanie).multiplyScalar(0.9).getHex(),0.02));
+    const cuffG=deformHead(new T3.SphereGeometry(R*1.14,40,8,0,Math.PI*2,1.0,0.42));bg.add(M(cuffG,new T3.Color(c.beanie).multiplyScalar(c.beanieCuffK||0.9).getHex(),0.02));if(c.beanieRib){for(let k=0;k<40;k++){const a=k/40*Math.PI*2;const pts=[];for(let j=0;j<=4;j++){const th=1.02+0.38*j/4;pts.push(V(Math.sin(th)*Math.cos(a)*R*1.15,Math.cos(th)*R*1.15,Math.sin(th)*Math.sin(a)*R*1.15));}const g2=new T3.BufferGeometry().setFromPoints(pts);deformHead(g2);bg.add(new T3.Line(g2,new T3.LineBasicMaterial({color:new T3.Color(c.beanie).multiplyScalar(0.5)})));}}
     const pw=new T3.Group();stick(pw,R*1.14,0.5,0.36,0.012);pw.scale.setScalar(1.25);const pc=c.beanieMark||0x2a2420;
     const pad=flat(eyeGeo,pc);pad.scale.set(0.045,0.036,1);pad.position.y=-0.02;pw.add(pad);[-0.045,-0.015,0.015,0.045].forEach((tx,i)=>{const t=flat(eyeGeo,pc);t.scale.set(0.016,0.02,1);t.position.set(tx,0.028+(i===1||i===2?0.014:0),0);pw.add(t);});bg.add(pw);
     rig.ears.forEach(e=>{e.g.position.multiplyScalar(1.2);e.g.position.y+=0.05;e.g.scale.setScalar(1.1);});}
@@ -4181,6 +4194,18 @@ CHARS[3].band=null;CHARS[3].parts=(CHARS[3].parts||[]).filter(p=>p.t!=='headband
     if(p.t==='chain')return Object.assign({},p,{cols:['#e8b93e','#e8b93e'],o:Object.assign({},p.o,{pend:'none',th:2.4,len:1.05})});
     if(p.t==='hightop')return Object.assign({},p,{cols:['#1d1d22','#2c2c33','#1d1d22','#f3f2ee'],o:Object.assign({},p.o,{swoosh:false})});
     return p;});})();
+
+// 必殺技カットインの絵に寄せる
+(()=>{
+  // キング: オレンジのたてがみ（頭頂は白）＋胸までのあごひげ
+  Object.assign(CHARS[4],{maneV2:true,hair:0xf08a2a,hair2:0xcf661c,ruffCol:0xf08a2a,lynx:0xeee5d4,elbowFur:0xeee5d4,tailCol:0xeee5d4,tailTip:0xf08a2a});
+  // ノワール: 無地の白T＋黒のバギーパンツ、折り返しが見えるビーニー（破れ・ヘッドホン・傷なし）
+  Object.assign(CHARS[1],{torn:false,phones:null,scar:false,shortsLen:1.95,shortsW:1.18,beanieCuffK:1.9,beanieRib:true});
+  // マヌル: ノースリーブ（腕はふわふわの毛）、黒の短パン
+  const mn=o=>Object.assign(o,{longTee:null,sleeve:null,sleeveless:true,tuckTee:false,shorts:0x1b1b20});mn(CHARS[5]);mn(ED_PRESETS.manul.c);
+  // スモーク: 脚のスリーブなし（膝丈ショーツ）
+  CHARS[2].parts=(CHARS[2].parts||[]).filter(p=>p.t!=='sleeve');CHARS[2].shortsLen=1.12;
+})();
 
 const BAL_STATS={"5": {"SHT": 64, "DRV": 84, "TEC": 64, "BLK": 86, "STL": 66, "PHY": 96}, "6": {"SHT": 64, "DRV": 68, "TEC": 62, "BLK": 80, "STL": 74, "PHY": 86}, "2": {"STL": 72, "TEC": 76, "DRV": 66}, "3": {"SHT": 65, "TEC": 73, "BLK": 56, "STL": 62}};for(const k in BAL_STATS){if(ROSTER[k]){Object.assign(ROSTER[k].stats,BAL_STATS[k]);if(BASE_STATS[k])Object.assign(BASE_STATS[k],BAL_STATS[k]);}}
 
