@@ -936,10 +936,15 @@ function build(c){
     if(c.longTee){const s1=sleeve(L.up*0.75*(c.teeLen||1),0.118*b*(c.teeW||1),0.112*b*(c.teeW||1),c.longTee);s1.position.y=0.05;g.add(s1);}
     if(c.stripe&&!c.hoodie){[0.06,0.12].forEach(y=>{const rr=seg(0.022,0.091*b,0.09*b,c.stripe);rr.position.y=-y;el.add(rr);});}
     const hand=new T3.Group();hand.position.y=-L.fore-0.04;el.add(hand);
-    const palm=ball(0.108*b,handCol);palm.scale.set(1,1.1,0.98);hand.add(palm);
-    const thumb=ball(0.045*b,handCol,0.012);thumb.position.set(0.075*b,0.03,z>0?-0.02:0.02);hand.add(thumb);
-    [-0.054,-0.018,0.018,0.054].forEach((tz,i)=>{const t=ball(0.032*b,handCol,0.009);t.scale.set(1,1.25,1);t.position.set(0.035*b,-(0.1+0.008*(i===1||i===2?1:0))*b,tz*b);hand.add(t);});
-    {const pad=new T3.Mesh(new T3.CircleGeometry(0.045*b,16),new T3.MeshBasicMaterial({color:0xe98a9a}));pad.position.set(-0.098*b,-0.01,0);pad.rotation.y=-Math.PI/2;hand.add(pad);}
+    { // paw-hand: flat palm (pad side = -x), four curled fingers, thumb on the body side
+      const sd=z>0?-1:1,capG=(len,r)=>{const pts=[];for(let k=0;k<=6;k++){const a=k/6*Math.PI/2;pts.push(new T3.Vector2(Math.sin(a)*r,-len+r-Math.cos(a)*r));}for(let k=6;k>=0;k--){const a=k/6*Math.PI/2;pts.push(new T3.Vector2(Math.sin(a)*r,-r+Math.cos(a)*r));}pts[0].x=0.0001;pts[pts.length-1].x=0.0001;return new T3.LatheGeometry(pts,12);};
+      const palm=ball(0.094*b,handCol);palm.scale.set(0.7,1.0,1.02);palm.position.y=-0.02*b;hand.add(palm);
+      const back=ball(0.07*b,handCol,0);back.scale.set(0.8,1,1.1);back.position.set(0.012*b,0.05*b,0);hand.add(back);
+      [-0.056,-0.019,0.019,0.056].forEach((tz,i)=>{const mid=i===1||i===2;const fg=new T3.Group();fg.position.set(-0.008*b,-0.07*b,tz*b);
+        fg.rotation.z=-0.42-(mid?0.08:0);fg.rotation.x=-tz*2.0;
+        const f1=M(capG((mid?0.082:0.07)*b,0.03*b),handCol,0.009);fg.add(f1);hand.add(fg);});
+      const tg=new T3.Group();tg.position.set(-0.01*b,-0.01*b,sd*0.078*b);tg.rotation.set(sd*-0.9,0,-0.55);tg.add(M(capG(0.07*b,0.031*b),handCol,0.009));hand.add(tg);
+      const pad=new T3.Mesh(new T3.CircleGeometry(0.04*b,16),new T3.MeshBasicMaterial({color:0xe98a9a}));pad.position.set(-0.067*b,-0.015*b,0);pad.rotation.y=-Math.PI/2;hand.add(pad);}
     torso.add(g);return {g,el,hand};};
   rig.armF=arm(0.35*b); rig.armB=arm(-0.35*b);
   // head: big chibi head sitting on a short neck
@@ -1169,8 +1174,12 @@ function build(c){
   if(c.cheekPuff){const cp=c.cheekPuff,col=cp.col!=null?cp.col:c.skin,lo=cp.lo!=null?cp.lo:col,sz=cp.size||1;
     [1,-1].forEach(sd=>{(cp.pts||[[1.2,-0.05,0.16],[1.2,-0.3,0.17],[0.98,-0.52,0.14]]).forEach(([az,el,r],i)=>{
       const p=onHead(R*0.9,sd*az,el,0);const b2=M(new T3.SphereGeometry(r*sz,18,12),i>=3?lo:col,0.02);b2.scale.set(0.75,0.85,1.15);b2.position.copy(p);
-      const out=p.clone();out.y=0;out.normalize();b2.position.addScaledVector(out,r*sz*0.35);hc.add(b2);});});
-    if(cp.chin){const ch=M(new T3.SphereGeometry(0.17*sz,18,12),lo,0.018);ch.scale.set(0.8,0.6,1.35);ch.position.copy(onHead(R*0.86,0,-0.62,0));hc.add(ch);}}
+      const out=p.clone();out.y=0;out.normalize();b2.position.addScaledVector(out,r*sz*(cp.tuft?0.05:0.35));if(cp.tuft)b2.scale.multiplyScalar(0.72);hc.add(b2);});
+      if(cp.tuft){const cone=new T3.ConeGeometry(1,1,6,1);cone.translate(0,0.5,0);const dk=cp.dark!=null?cp.dark:col;
+        for(let k=0;k<8;k++){const u=k/7,el=0.12-u*0.78,az=sd*(1.22+0.22*Math.sin(u*Math.PI));const q=onHead(R*0.97,az,el,0);
+          const d=q.clone().normalize();d.y-=0.35+u*0.9;d.x+=0.15;d.normalize();const t=M(cone,k%3===1?dk:col,0.012);t.position.copy(q);
+          t.quaternion.setFromUnitVectors(V(0,1,0),d);const L=(0.11+0.06*Math.sin(u*Math.PI))*sz;t.scale.set(0.085*sz,L,0.06*sz);hc.add(t);}}});
+    if(cp.chin){const ch=M(new T3.SphereGeometry(0.17*sz*(cp.tuft?0.7:1),18,12),lo,0.018);ch.scale.set(0.8,0.6,1.35);ch.position.copy(onHead(R*0.86,0,-0.62,0));hc.add(ch);}}
   if(c.foreheadPatch){[1,-1].forEach(sd=>{const d=flat(new T3.CircleGeometry(1,24),c.foreheadPatch);stick(d,R,sd*0.3,0.2,0.006);d.scale.set(0.15,0.075,1);d.rotateZ(-sd*0.25);hc.add(d);});}
   if(c.headFur){const col=c.headFur;for(let k=0;k<7;k++){const az=Math.PI+(k-3)*0.34,el=-0.28+(k%2)*0.12;const p=onHead(R*0.94,az,el,0);const cn=M(new T3.ConeGeometry(0.085,0.2,8),col,0.014);cn.scale.set(1,1,0.55);const d=p.clone().normalize();d.y-=1.1;d.x-=0.4;d.normalize();
       cn.position.copy(p).addScaledVector(d,0.07);cn.quaternion.setFromUnitVectors(new T3.Vector3(0,1,0),d);hc.add(cn);}}
@@ -4203,6 +4212,7 @@ CHARS[3].band=null;CHARS[3].parts=(CHARS[3].parts||[]).filter(p=>p.t!=='headband
   Object.assign(CHARS[1],{torn:false,phones:null,scar:false,shortsLen:1.95,shortsW:1.18,beanieCuffK:1.9,beanieRib:true});
   // マヌル: ノースリーブ（腕はふわふわの毛）、黒の短パン
   const mn=o=>Object.assign(o,{longTee:null,sleeve:null,sleeveless:true,tuckTee:false,shorts:0x1b1b20});mn(CHARS[5]);mn(ED_PRESETS.manul.c);
+  [CHARS[5],ED_PRESETS.manul.c].forEach(o=>{o.ruffCol=0x9a9da3;o.parts=(o.parts||[]).map(p=>p.t==='cap'?Object.assign({},p,{cols:['#18181c','#dc6322','#c85a1e','#e8702a'],o:Object.assign({},p.o,{lift:0.1,tilt:0})}):p);o.cheekPuff=Object.assign({},o.cheekPuff,{tuft:true,col:0x80848b,lo:0xc9cacd,dark:0x4c4f55});});
   // スモーク: 脚のスリーブなし（膝丈ショーツ）
   CHARS[2].parts=(CHARS[2].parts||[]).filter(p=>p.t!=='sleeve');CHARS[2].shortsLen=1.12;
 })();
