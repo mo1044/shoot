@@ -760,7 +760,7 @@ const grad=(()=>{const d=new Uint8Array([150,150,150,255, 238,238,238,255, 255,2
 const matCache={};
 /* character cel shading: a crisp camera-relative key light with a cool, tinted shadow band,
    a small highlight, underside occlusion and a neon rim — gives the primitive-built bodies real volume */
-const CEL_GLSL=`vec3 nN=normalize(normal);vec3 cV=normalize(vViewPosition);
+const CEL_GLSL=`if(!gl_FrontFacing)gl_FragColor.rgb*=0.42;vec3 nN=normalize(normal);vec3 cV=normalize(vViewPosition);
   float cNL=dot(nN,normalize(vec3(-0.5,0.62,0.6)));
   float cLit=smoothstep(-0.12,0.0,cNL);
   float cMid=smoothstep(0.45,0.6,cNL);
@@ -804,6 +804,41 @@ function limb(len,rTop,rMid,rBot,col){const pts=[];for(let k=0;k<6;k++){const a=
 /* smooth lathe from a few control points (bottom→top) */
 function smoothLathe(ctrl,segs){const cv=new T3.SplineCurve(ctrl);return new T3.LatheGeometry(cv.getPoints(28),segs||40);}
 
+/* ---------- basketball shorts: one continuous garment ----------
+   Waist → hips → crotch → two wide legs, built as a single surface and skinned to the hips and both thighs,
+   so it bends with the legs instead of being separate tubes. Side stripe and hem band are part of the surface
+   (vertex colours), the hem is a touch longer at the back, and soft folds gather toward the hem. */
+const SHORTS_MAT={};
+function shortsMat(){if(!SHORTS_MAT.m){const m=new T3.MeshToonMaterial({color:0xffffff,vertexColors:true,gradientMap:grad,skinning:true,side:T3.DoubleSide});celize(m);SHORTS_MAT.m=m;}return SHORTS_MAT.m;}
+function buildShorts(rig,c){if(c.pat&&c.pat.shorts)return;
+  const b=c.build,bL=c.build*1.14*(c.limbK||1),hips=rig.hips,LG=[rig.legF,rig.legB];
+  const SL=c.shortsLen||1,SW=c.shortsW||1,hz=Math.max(c.hipK||1,1+((c.widthK||1)-1)*0.6),bx=0.84*Math.sqrt(c.bellyK||1);
+  (rig.shortsOld||[]).forEach(o=>{if(o&&o.parent)o.parent.remove(o);});rig.shortsOld=[];
+  const yTop=0.075,yHem=-0.12+0.05-0.36*SL+0.012,R=0.19*bL*SW*(1+0.06*(SL-1));
+  const NT=24,NA=36,ss=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);},lp=(a,b2,t)=>a+(b2-a)*t;
+  const cS=new T3.Color(c.shorts),cT=new T3.Color(c.trim),cD=cS.clone().multiplyScalar(0.9);
+  const sHalf=Math.min(0.6,0.017*(c.stripeW||1)/R);
+  const P=[],C=[],SI=[],SWt=[],I=[];
+  LG.forEach((L,li)=>{const z0=L.g.position.z,sd=z0>0?1:-1,base=P.length/3;
+    for(let i=0;i<=NT;i++){const t=i/NT,y=lp(yTop,yHem,t),u=ss(t/0.45),hp=Math.sin(Math.min(1,t/0.28)*Math.PI/2);
+      const W=0.282*b*hz*(1+0.07*hp),X=0.285*b*bx*(1+0.06*hp);
+      const cz=sd*lp(0.25*W,Math.abs(z0),u),az=lp(0.75*W,R,u),ax=lp(X,R*1.06,u);
+      const fl=1+0.07*ss((t-0.45)/0.55);
+      const wl=ss((t-0.2)/0.42);
+      for(let j=0;j<=NA;j++){const ph=j/NA*Math.PI*2+(sd>0?Math.PI*1.5:Math.PI*0.5);const ca=Math.cos(ph),sa=Math.sin(ph);
+        const fold=1+t*t*0.04*Math.sin(ph*7+li*1.7)+0.012*t*Math.sin(ph*13+t*6);
+        let x=ax*ca*fl*fold,z=cz+az*sa*fl*fold;z=sd>0?Math.max(z,0.003):Math.min(z,-0.003);
+        const cr=ss((t-0.3)/0.4),near=Math.exp(-Math.pow(z/(0.32*R),2));x*=1-0.3*cr*near;
+        const yy=y+(t>0.8?0.028*ca*(t-0.8)/0.2:0)+0.07*SL*ss((t-0.55)/0.45)*near;
+        P.push(x,yy,z);
+        const outer=sa*sd;let col=cS;
+        if(t>0.93)col=cT;else if(t>0.06&&outer>Math.cos(sHalf))col=cT;else if(t>0.89)col=cD;
+        C.push(col.r,col.g,col.b);SI.push(0,li+1,0,0);SWt.push(1-wl,wl,0,0);}
+      if(i<NT)for(let j=0;j<NA;j++){const a=base+i*(NA+1)+j;I.push(a,a+1,a+NA+1, a+1,a+NA+2,a+NA+1);}}});
+  const geo=new T3.BufferGeometry();geo.setAttribute('position',new T3.Float32BufferAttribute(P,3));geo.setAttribute('color',new T3.Float32BufferAttribute(C,3));
+  geo.setAttribute('skinIndex',new T3.Uint16BufferAttribute(SI,4));geo.setAttribute('skinWeight',new T3.Float32BufferAttribute(SWt,4));geo.setIndex(I);geo.computeVertexNormals();
+  const mesh=new T3.SkinnedMesh(geo,shortsMat());mesh.frustumCulled=false;hips.add(mesh);
+  rig.root.updateMatrixWorld(true);const sk=new T3.Skeleton([hips,LG[0].g,LG[1].g]);mesh.bind(sk,mesh.matrixWorld);rig.shortsMesh=mesh;}
 /* ---------- build one character ---------- */
 const LEG={thigh:0.3,shin:0.28}, ARM={up:0.25,fore:0.23};
 function headK(nx,ny,nz){const ch=Math.exp(-Math.pow((ny+0.28)/0.32,2));return [1+0.05*ch-(nx<0?0.04*(-nx):0),ny>0.55?1-0.05*(ny-0.55)/0.45:1,1+0.13*ch];}
@@ -844,7 +879,7 @@ function build(c){
   const hips=new T3.Group(); root.add(hips); rig.hips=hips;
   // shorts (waist) — each leg gets its own cuff below
   const sh=smoothLathe([new T3.Vector2(0.292*b,-0.14),new T3.Vector2(0.298*b,-0.08),new T3.Vector2(0.288*b,0),new T3.Vector2(0.272*b,0.06)],40);
-  const shorts=M(sh,c.shorts);shorts.scale.set(0.84,1,1);hips.add(shorts);
+  const shorts=M(sh,c.shorts);shorts.scale.set(0.84,1,1);hips.add(shorts);rig.shortsOld=shorts.children.slice();
   {const wb=M(new T3.TorusGeometry(0.272*b,0.022,8,40),c.trim,0.008);wb.rotation.x=Math.PI/2;wb.scale.set(0.84,1,1);wb.position.y=0.05;hips.add(wb);
    [-1,1].forEach(sd=>{const dr=M(new T3.CylinderGeometry(0.008,0.008,0.07,6),0xf5f3ef,0.004);dr.position.set(0.235*b,0.015,sd*0.03);dr.rotation.x=sd*0.25;hips.add(dr);});}
   // legs
@@ -852,10 +887,10 @@ function build(c){
   const leg=(z)=>{const b=bL;const g=new T3.Group();g.position.set(0,-0.12,z);
     g.add(ball(0.12*b,c.skin,0));
     g.add(limb(L.thigh,0.12*b,0.125*b,0.1*b,c.skin));
-    const SL=c.shortsLen||1,SW=c.shortsW||1;const cuff=seg(0.36*SL,0.182*b*SW,0.19*b*SW*(1+0.06*(SL-1)),c.shorts);cuff.position.y=0.05;g.add(cuff);{const cb=ball(0.184*b,c.shorts,0.022);cb.scale.set(1,0.8,1);cb.position.y=0.02;g.add(cb);}
-    {const ss=new T3.Mesh(new T3.PlaneGeometry(0.03*(c.stripeW||1),0.3*SL),new T3.MeshBasicMaterial({color:c.trim,side:T3.DoubleSide}));ss.position.set(0,0.05-0.18*SL,(z>0?1:-1)*(0.188*b*SW+0.002*SL));g.add(ss);}
-    const cuffT=seg(0.035,0.192*b*SW*(1+0.06*(SL-1)),0.192*b*SW*(1+0.06*(SL-1)),c.trim);cuffT.position.y=0.05-0.36*SL+0.04;g.add(cuffT);
-    if(c.cargo&&z>0){const cp=M(new T3.BoxGeometry(0.13,0.12,0.03),new T3.Color(c.shorts).multiplyScalar(0.88).getHex(),0.01);cp.position.set(0.02,-0.16,0.2*b);g.add(cp);}
+    const SL=c.shortsLen||1,SW=c.shortsW||1;const cuff=seg(0.36*SL,0.182*b*SW,0.19*b*SW*(1+0.06*(SL-1)),c.shorts);cuff.position.y=0.05;g.add(cuff);rig.shortsOld.push(cuff);{const cb=ball(0.184*b,c.shorts,0.022);cb.scale.set(1,0.8,1);cb.position.y=0.02;g.add(cb);rig.shortsOld.push(cb);}
+    {const ss=new T3.Mesh(new T3.PlaneGeometry(0.03*(c.stripeW||1),0.3*SL),new T3.MeshBasicMaterial({color:c.trim,side:T3.DoubleSide}));ss.position.set(0,0.05-0.18*SL,(z>0?1:-1)*(0.188*b*SW+0.002*SL));g.add(ss);rig.shortsOld.push(ss);}
+    const cuffT=seg(0.035,0.192*b*SW*(1+0.06*(SL-1)),0.192*b*SW*(1+0.06*(SL-1)),c.trim);cuffT.position.y=0.05-0.36*SL+0.04;g.add(cuffT);rig.shortsOld.push(cuffT);
+    if(c.cargo&&z>0){const cp=M(new T3.BoxGeometry(0.13,0.12,0.03),new T3.Color(c.shorts).multiplyScalar(0.88).getHex(),0.01);cp.position.set(0.02,-0.16,0.2*b);g.add(cp);rig.shortsOld.push(cp);}
     const knee=new T3.Group();knee.position.y=-L.thigh;g.add(knee);
     knee.add(ball(0.1*b,foreCol,0));
     knee.add(limb(L.shin,0.098*b,0.104*b,0.08*b,foreCol));
@@ -1177,7 +1212,7 @@ function build(c){
   if(!c.hoodie||c.sleeveless){const sc=c.baggy&&c.hoodie?c.hoodie:c.jersey;[1,-1].forEach(sd=>{const R2=0.108*bA,TA=Math.PI*0.26;const g2=new T3.SphereGeometry(R2,20,8,0,Math.PI*2,0,TA);const cp=M(g2,sc,0.012);
     cp.position.set(0,0.4,sd*0.35*b);cp.rotation.x=-sd*0.5;torso.add(cp);const tr=M(new T3.TorusGeometry(R2*Math.sin(TA),0.014,6,20),c.trim,0.004);tr.rotation.x=Math.PI/2;tr.position.y=R2*Math.cos(TA);cp.add(tr);});}
   // seat: fills the crotch so the two leg cuffs read as one pair of shorts
-  {const st=M(new T3.SphereGeometry(0.3*b,24,14),c.shorts,0.022);st.scale.set(0.8,0.62,1.02);st.position.y=-0.1;hips.children[0].add(st);
+  {const st=M(new T3.SphereGeometry(0.3*b,24,14),c.shorts,0.022);st.scale.set(0.8,0.62,1.02);st.position.y=-0.1;hips.children[0].add(st);rig.shortsOld.push(st);
    hips.children[0].scale.x*=Math.sqrt(c.bellyK||1);hips.children[0].scale.z*=Math.max(c.hipK||1,1+((c.widthK||1)-1)*0.6);}
   if(rig.neckM){const ex=Math.max(0,(c.neck||0)+0.5*((c.torsoK||1)-1)*0+0.04);rig.neckM.scale.y=(0.1+ex)/0.1;}
   {const tb=new T3.Group();rig.tbody=tb;torso.children.slice().forEach(o=>{if(o!==rig.head&&o!==rig.armF.g&&o!==rig.armB.g)tb.add(o);});torso.add(tb);
@@ -1185,6 +1220,7 @@ function build(c){
    [rig.armF,rig.armB].forEach(A=>{A.g.position.y=0.4*tk+(c.shoulderY||0);A.g.position.z*=wk;A.hand.scale.setScalar(c.handK||1);});
    [rig.legF,rig.legB].forEach(G=>{G.foot.scale.setScalar(c.footK||1);G.g.position.z*=(c.hipK||1);});}
   if(typeof PARTS_APPLY==='function')PARTS_APPLY(rig,c);
+  buildShorts(rig,c);
   if(c.model&&typeof modelRig==='function')modelRig(rig,c);
   root.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(celize);});
   setFace(rig,'idle',true);
@@ -3508,16 +3544,16 @@ function profileHTML(i){const P=PROFILE[i];if(!P)return '';
    broken lines at open tube ends). Characters' solid meshes are drawn once more into a small normal+depth
    buffer, and a full-screen pass draws one clean line of even width along the silhouette, where one part
    passes in front of another, and at sharp creases (head on body, ears, paws). */
-const OL={on:true,layer:7,occ:8,rt:null,px:1.9};
+const OL={on:true,layer:7,occ:8,skin:9,rt:null,px:1.9};
 const OL_OCC=new T3.MeshBasicMaterial({color:0x000000});
 const OL_HULL_OFF=new T3.MeshBasicMaterial({visible:false});
-const OL_NMAT=new T3.MeshNormalMaterial({skinning:true});
+const OL_NMAT=new T3.MeshNormalMaterial();const OL_NMAT_SK=new T3.MeshNormalMaterial({skinning:true});
 function olIsHull(m){return m===outlineMat||(m.isMeshBasicMaterial&&m.side===T3.BackSide&&(m.color.getHex()===OUT||m.color.getHex()===0x111114));}
 function olWalk(o,inChar){inChar=inChar||(o.userData&&o.userData.isChar);
   if(inChar&&o.isMesh&&!o.userData.olt){o.userData.olt=1;const m=o.material;
     if(m&&!Array.isArray(m)){
       if(olIsHull(m)){o.userData.olHull=m;o.material=OL_HULL_OFF;}
-      else if((m.isMeshToonMaterial||m.isMeshStandardMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial)&&!m.transparent&&m.side!==T3.BackSide&&!m.__fur)o.layers.enable(OL.layer);}}
+      else if((m.isMeshToonMaterial||m.isMeshStandardMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial)&&!m.transparent&&m.side!==T3.BackSide&&!m.__fur)o.layers.enable(o.isSkinnedMesh?OL.skin:OL.layer);}}
   const ch=o.children;for(let i=0;i<ch.length;i++)olWalk(ch[i],inChar);}
 function olInit(w,h){
   const rt=new T3.WebGLRenderTarget(w,h,{minFilter:T3.NearestFilter,magFilter:T3.NearestFilter,format:T3.RGBAFormat,depthBuffer:true});
@@ -3552,6 +3588,7 @@ function drawScene(){
   const bg=scene.background,mask=camera.layers.mask,cc=renderer.getClearColor(new T3.Color()),ca=renderer.getClearAlpha();
   scene.background=null;scene.overrideMaterial=OL_NMAT;camera.layers.set(OL.layer);
   renderer.setRenderTarget(OL.rt);renderer.setClearColor(0x000000,0);renderer.clear(true,true,false);renderer.render(scene,camera);
+  {const a1=renderer.autoClear;renderer.autoClear=false;scene.overrideMaterial=OL_NMAT_SK;camera.layers.set(OL.skin);renderer.render(scene,camera);renderer.autoClear=a1;}
   scene.overrideMaterial=OL_OCC;camera.layers.set(OL.occ);const ac0=renderer.autoClear;renderer.autoClear=false;renderer.render(scene,camera);renderer.autoClear=ac0;
   scene.overrideMaterial=null;scene.background=bg;camera.layers.mask=mask;renderer.setClearColor(cc,ca);renderer.setRenderTarget(null);
   const ac=renderer.autoClear;renderer.autoClear=false;renderer.render(OL.qs,OL.qc);renderer.autoClear=ac;}
