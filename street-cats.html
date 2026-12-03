@@ -868,10 +868,10 @@ function build(c){
   rig.legF=leg(0.152*b); rig.legB=leg(-0.152*b);
   // torso: compact barrel, chibi
   const torso=new T3.Group(); hips.add(torso); rig.torso=torso;
-  const jg=c.baggy?smoothLathe([new T3.Vector2(0.4*b,-0.22),new T3.Vector2(0.405*b,-0.1),new T3.Vector2(0.375*b,0.15),new T3.Vector2(0.345*b,0.34),new T3.Vector2(0.335*b,0.43),new T3.Vector2(0.28*b,0.49),new T3.Vector2(0.15,0.522),new T3.Vector2(0.001,0.532)],44):smoothLathe([new T3.Vector2(0.322*b,-0.12),new T3.Vector2(0.31*b,0.0),new T3.Vector2(0.312*b,0.2),new T3.Vector2(0.322*b,0.34),new T3.Vector2(0.318*b,0.43),new T3.Vector2(0.27*b,0.49),new T3.Vector2(0.15,0.522),new T3.Vector2(0.001,0.532)],44);
+  const jg=c.baggy?smoothLathe([new T3.Vector2(0.4*b,-0.22),new T3.Vector2(0.405*b,-0.1),new T3.Vector2(0.375*b,0.15),new T3.Vector2(0.345*b,0.34),new T3.Vector2(0.335*b,0.43),new T3.Vector2(0.28*b,0.49),new T3.Vector2(0.15,0.522),new T3.Vector2(0.001,0.532)],44):smoothLathe([new T3.Vector2(0.306*b,-0.12),new T3.Vector2(0.332*b,-0.03),new T3.Vector2(0.346*b,0.1),new T3.Vector2(0.336*b,0.25),new T3.Vector2(0.31*b,0.37),new T3.Vector2(0.26*b,0.462),new T3.Vector2(0.15,0.522),new T3.Vector2(0.001,0.532)],44);
   const jersey=M(jg,c.baggy?c.hoodie:c.jersey);jersey.scale.set(c.baggy?0.9:0.82,1,1);torso.add(jersey);
   if(!c.baggy){
-  [1,-1].forEach(sd=>{const pts=[];for(let i=0;i<=10;i++){const y=-0.1+i*0.045;const r=(y<0.2?0.312:0.312+(y-0.2)*0.06)*b*1.012;pts.push(new T3.Vector3(0,y,sd*r));}
+  [1,-1].forEach(sd=>{const pts=[];for(let i=0;i<=10;i++){const y=-0.1+i*0.045;const r=(y<0.1?0.306+(y+0.12)*0.182:0.346-(y-0.1)*0.1)*b*1.012;pts.push(new T3.Vector3(0,y,sd*r));}
     torso.add(new T3.Mesh(new T3.TubeGeometry(new T3.CatmullRomCurve3(pts),16,0.013,6,false),toon(c.trim)));});
   const neckTrim=M(new T3.TorusGeometry(0.15,0.028,10,32),c.trim,0.012);neckTrim.rotation.x=Math.PI/2;neckTrim.position.y=0.5;torso.add(neckTrim);
   [1,-1].forEach(sd=>{const a=M(new T3.TorusGeometry(0.092*bA,0.024,8,20),c.trim,0.012);a.position.set(0,0.4,sd*(0.35*b-0.06*bA));a.rotation.y=sd*0.18;torso.add(a);});
@@ -1157,7 +1157,7 @@ function build(c){
   if(c.hoodie){
     [-1,1].forEach(sd=>{const dr=seg(0.26,0.012,0.012,0xe8e8ee);dr.position.set(0.14,0.44,sd*0.09);torso.add(dr);const tip=ball(0.022,0xe8e8ee,0.006);tip.position.set(0.14,0.17,sd*0.09);torso.add(tip);});
     const hb=M(new T3.LatheGeometry([new T3.Vector2(0.335*b,-0.2),new T3.Vector2(0.33*b,-0.12),new T3.Vector2(0.322*b,-0.06)],24),c.hoodie,0.014);hb.scale.set(0.84,1,1);torso.add(hb);}
-  if(c.longTee){const SLt=c.shortsLen||1,rT=Math.max(0.365*b,(0.152*b*(c.hipK||1)+0.2*bL*(c.shortsW||1)*(1+0.06*(SLt-1)))/(c.widthK||1)+0.035);const lt=M(new T3.LatheGeometry([new T3.Vector2(rT,-0.36),new T3.Vector2(rT*0.96,-0.2),new T3.Vector2(0.305*b,-0.06)],24),c.longTee,0.014);lt.scale.set(0.84,1,1);torso.add(lt);}
+  if(c.longTee){const SLt=c.shortsLen||1,rT=Math.max(0.365*b,(0.152*b*(c.hipK||1)+0.2*bL*(c.shortsW||1)*(1+0.06*(SLt-1)))/(c.widthK||1)+0.035);if(rT<=0.42*b){const lt=M(new T3.LatheGeometry([new T3.Vector2(rT,-0.36),new T3.Vector2(rT*0.96,-0.2),new T3.Vector2(0.305*b,-0.06)],24),c.longTee,0.014);lt.scale.set(0.84,1,1);torso.add(lt);}}
   if(c.bigChain&&c.baggy){const ch=M(new T3.TorusGeometry(0.27,0.034,10,36),0xf2c040,0.01);ch.rotation.x=Math.PI/2;ch.rotation.y=-0.5;ch.position.set(0.06,0.42,0);torso.add(ch);
     const med=M(new T3.CylinderGeometry(0.08,0.08,0.03,20),0xf2c040,0.012);med.rotation.z=Math.PI/2;med.position.set(0.33,0.3,0);torso.add(med);}
   if(c.bigChain&&!c.baggy){const ch=M(new T3.TorusGeometry(0.2,0.034,10,36),0xf2c040,0.01);ch.rotation.x=Math.PI/2;ch.rotation.y=-0.6;ch.position.set(0.05,0.43,0);torso.add(ch);
