@@ -758,9 +758,22 @@ const CHARS=[
 const grad=(()=>{const d=new Uint8Array([150,150,150,255, 238,238,238,255, 255,255,255,255]);const t=new T3.DataTexture(d,3,1,T3.RGBAFormat);
   t.minFilter=T3.NearestFilter;t.magFilter=T3.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;return t;})();
 const matCache={};
-function toon(col){if(!matCache[col]){const m=new T3.MeshToonMaterial({color:col,gradientMap:grad});
-  m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <dithering_fragment>',
-    'vec3 nN=normalize(normal);float spec=smoothstep(0.955,0.975,dot(nN,normalize(vec3(-0.35,0.55,0.76))));gl_FragColor.rgb+=spec*0.07;gl_FragColor.rgb*=mix(1.0,0.84,smoothstep(-0.15,-0.75,nN.y));float rimF=1.0-clamp(dot(normalize(normal),normalize(vViewPosition)),0.0,1.0);rimF=smoothstep(0.58,0.74,rimF);float side=smoothstep(-0.4,0.4,-normal.x);gl_FragColor.rgb+=0.62*mix(vec3(1.0,0.25,0.75),vec3(0.25,0.9,1.0),side)*rimF*0.1;\n#include <dithering_fragment>');};
+/* character cel shading: a crisp camera-relative key light with a cool, tinted shadow band,
+   a small highlight, underside occlusion and a neon rim — gives the primitive-built bodies real volume */
+const CEL_GLSL=`vec3 nN=normalize(normal);vec3 cV=normalize(vViewPosition);
+  float cNL=dot(nN,normalize(vec3(-0.5,0.62,0.6)));
+  float cLit=smoothstep(-0.12,0.0,cNL);
+  float cMid=smoothstep(0.45,0.6,cNL);
+  gl_FragColor.rgb*=mix(vec3(0.66,0.6,0.84),vec3(1.0),cLit)*mix(0.97,1.06,cMid);
+  float cSpec=smoothstep(0.94,0.965,dot(nN,normalize(vec3(-0.35,0.55,0.76))));gl_FragColor.rgb+=cSpec*0.09;
+  gl_FragColor.rgb*=mix(1.0,0.86,smoothstep(-0.2,-0.8,nN.y));
+  float cRim=smoothstep(0.6,0.7,1.0-clamp(dot(nN,cV),0.0,1.0));
+  float cSide=smoothstep(-0.4,0.4,-nN.x);
+  gl_FragColor.rgb+=mix(vec3(1.0,0.3,0.72),vec3(0.3,0.88,1.0),cSide)*cRim*0.26*(0.35+0.65*(1.0-cLit*0.5));
+`;
+function celCompile(sh){sh.fragmentShader=sh.fragmentShader.replace('#include <dithering_fragment>',CEL_GLSL+'\n#include <dithering_fragment>');}
+function celize(m){if(!m||!m.isMeshToonMaterial||m.__cel)return;m.__cel=1;m.onBeforeCompile=celCompile;m.customProgramCacheKey=()=>'cel1';m.needsUpdate=true;}
+function toon(col){if(!matCache[col]){const m=new T3.MeshToonMaterial({color:col,gradientMap:grad});celize(m);
   matCache[col]=m;}return matCache[col];}
 const outlineMat=new T3.MeshBasicMaterial({color:OUT,side:T3.BackSide});
 function hull(geo,th){const g=geo.clone();const p=g.attributes.position,n=g.attributes.normal;
@@ -1163,6 +1176,7 @@ function build(c){
    [rig.legF,rig.legB].forEach(G=>{G.foot.scale.setScalar(c.footK||1);G.g.position.z*=(c.hipK||1);});}
   if(typeof PARTS_APPLY==='function')PARTS_APPLY(rig,c);
   if(c.model&&typeof modelRig==='function')modelRig(rig,c);
+  root.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(celize);});
   setFace(rig,'idle',true);
   return rig;
 }
