@@ -3552,7 +3552,7 @@ function drawScene(){
   const bg=scene.background,mask=camera.layers.mask,cc=renderer.getClearColor(new T3.Color()),ca=renderer.getClearAlpha();
   scene.background=null;scene.overrideMaterial=OL_NMAT;camera.layers.set(OL.layer);
   renderer.setRenderTarget(OL.rt);renderer.setClearColor(0x000000,0);renderer.clear(true,true,false);renderer.render(scene,camera);
-  scene.overrideMaterial=OL_OCC;camera.layers.set(OL.occ);renderer.render(scene,camera);
+  scene.overrideMaterial=OL_OCC;camera.layers.set(OL.occ);const ac0=renderer.autoClear;renderer.autoClear=false;renderer.render(scene,camera);renderer.autoClear=ac0;
   scene.overrideMaterial=null;scene.background=bg;camera.layers.mask=mask;renderer.setClearColor(cc,ca);renderer.setRenderTarget(null);
   const ac=renderer.autoClear;renderer.autoClear=false;renderer.render(OL.qs,OL.qc);renderer.autoClear=ac;}
 
