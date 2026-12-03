@@ -904,14 +904,31 @@ function build(c){
   // torso: compact barrel, chibi
   const torso=new T3.Group(); hips.add(torso); rig.torso=torso;
   const jg=c.baggy?smoothLathe([new T3.Vector2(0.4*b,-0.22),new T3.Vector2(0.405*b,-0.1),new T3.Vector2(0.375*b,0.15),new T3.Vector2(0.345*b,0.34),new T3.Vector2(0.335*b,0.43),new T3.Vector2(0.28*b,0.49),new T3.Vector2(0.15,0.522),new T3.Vector2(0.001,0.532)],44):smoothLathe([new T3.Vector2(0.306*b,-0.12),new T3.Vector2(0.332*b,-0.03),new T3.Vector2(0.346*b,0.1),new T3.Vector2(0.336*b,0.25),new T3.Vector2(0.31*b,0.37),new T3.Vector2(0.26*b,0.462),new T3.Vector2(0.15,0.522),new T3.Vector2(0.001,0.532)],44);
-  const jersey=M(jg,c.baggy?c.hoodie:c.jersey);jersey.scale.set(c.baggy?0.9:0.82,1,1);torso.add(jersey);
+  let jersey;if(c.baggy){jersey=M(jg,c.hoodie);jersey.scale.set(0.9,1,1);torso.add(jersey);}
+  else{const V2=(x,y)=>new T3.Vector2(x,y); // tank top: armholes + V-neck cut out of the barrel, an under-layer (skin or undershirt) shows through
+    const prof=new T3.SplineCurve([V2(0.306*b,-0.12),V2(0.332*b,-0.03),V2(0.346*b,0.1),V2(0.336*b,0.25),V2(0.31*b,0.37),V2(0.26*b,0.462),V2(0.15,0.522),V2(0.001,0.532)]).getPoints(40);
+    const rAt=y=>{for(let k=1;k<prof.length;k++){if(prof[k].y>=y){const a=prof[k-1],q=prof[k],t=(y-a.y)/((q.y-a.y)||1);return a.x+(q.x-a.x)*t;}}return 0.001;};
+    const YN=0.49,YC=0.5,HY=0.25,DA=0.62,YV=0.38,KV=0.26;
+    const hole=(al,y)=>{for(const sd of [1,-1]){let d=al-sd*Math.PI/2;d=Math.atan2(Math.sin(d),Math.cos(d));if((d/DA)**2+((y-YC)/HY)**2<1)return true;}
+      if(y>YN)return true;if(Math.cos(al)>0&&Math.abs(al)<Math.PI/2&&y>YV+Math.abs(al)*KV)return true;return false;};
+    const NA=144,NP=prof.length,pos=[],uv=[],idx=[];
+    for(let i=0;i<=NA;i++){const al=i/NA*Math.PI*2;for(let j=0;j<NP;j++){const P=prof[j];pos.push(P.x*Math.cos(al),P.y,P.x*Math.sin(al));uv.push(i/NA,j/(NP-1));}}
+    for(let i=0;i<NA;i++)for(let j=0;j<NP-1;j++){const a=i*NP+j,bq=a+NP;const al=(i+0.5)/NA*Math.PI*2,y=(prof[j].y+prof[j+1].y)/2;if(hole(al,y))continue;idx.push(a,a+1,bq,bq,a+1,bq+1);}
+    const tg=new T3.BufferGeometry();tg.setAttribute('position',new T3.Float32BufferAttribute(pos,3));tg.setAttribute('uv',new T3.Float32BufferAttribute(uv,2));tg.setIndex(idx);tg.computeVertexNormals();
+    jersey=M(tg,c.jersey);jersey.scale.set(0.82,1,1);torso.add(jersey);
+    const under=M(new T3.LatheGeometry(prof.map(P=>V2(P.x*0.955,P.y-0.004)),48),c.longTee!=null?c.longTee:c.skin,0);under.scale.set(0.82,1,1);torso.add(under);
+    // trim along the cut edges
+    const onS=(al,y,o)=>{const r=rAt(y)*(o||1.012);return V(r*Math.cos(al)*0.82,y,r*Math.sin(al));};const tube=(pts)=>torso.add(new T3.Mesh(new T3.TubeGeometry(new T3.CatmullRomCurve3(pts),pts.length*3,0.016,6,false),toon(c.trim)));
+    [1,-1].forEach(sd=>{const pts=[];const s0=Math.asin((YN-YC)/HY);for(let k=0;k<=24;k++){const sv=Math.PI-s0+(Math.PI+2*s0)*k/24;pts.push(onS(sd*Math.PI/2+DA*Math.cos(sv)*Math.sign(sd||1),YC+HY*Math.sin(sv)));}tube(pts);});
+    {const aN=(YN-YV)/KV,aA=Math.PI/2-DA*Math.sqrt(1-((YN-YC)/HY)**2),pts=[];
+      for(let k=0;k<=6;k++)pts.push(onS(aA-(aA-aN)*k/6,YN));for(let k=1;k<=8;k++){const al=aN*(1-k/8);pts.push(onS(al,YV+al*KV));}for(let k=1;k<=8;k++){const al=aN*k/8;pts.push(onS(-al,YV+al*KV));}for(let k=1;k<=6;k++)pts.push(onS(-(aN+(aA-aN)*k/6),YN));tube(pts);
+      const pb=[];for(let k=0;k<=14;k++)pb.push(onS(Math.PI-aA+2*aA*k/14,YN));tube(pb);}
+    rig.tankV2=true;}
   if(!c.baggy){
-  [1,-1].forEach(sd=>{const pts=[];for(let i=0;i<=10;i++){const y=-0.1+i*0.045;const r=(y<0.1?0.306+(y+0.12)*0.182:0.346-(y-0.1)*0.1)*b*1.012;pts.push(new T3.Vector3(0,y,sd*r));}
+  [1,-1].forEach(sd=>{const pts=[];for(let i=0;i<=10;i++){const y=-0.1+i*0.032;const r=(y<0.1?0.306+(y+0.12)*0.182:0.346-(y-0.1)*0.1)*b*1.012;pts.push(new T3.Vector3(0,y,sd*r));}
     torso.add(new T3.Mesh(new T3.TubeGeometry(new T3.CatmullRomCurve3(pts),16,0.013,6,false),toon(c.trim)));});
-  const neckTrim=M(new T3.TorusGeometry(0.15,0.028,10,32),c.trim,0.012);neckTrim.rotation.x=Math.PI/2;neckTrim.position.y=0.5;torso.add(neckTrim);
-  [1,-1].forEach(sd=>{const a=M(new T3.TorusGeometry(0.092*bA,0.024,8,20),c.trim,0.012);a.position.set(0,0.4,sd*(0.35*b-0.06*bA));a.rotation.y=sd*0.18;torso.add(a);});
   const hem=M(new T3.TorusGeometry(0.32*b,0.02,6,32),c.trim,0);hem.rotation.x=Math.PI/2;hem.scale.set(0.82,1,1);hem.position.y=-0.1;torso.add(hem);
-  [1,-1].forEach(sd=>{const pn=flat(new T3.PlaneGeometry(0.055,0.26),c.trim,{side:T3.DoubleSide});pn.position.set(0,0.19,sd*0.302*b);torso.add(pn);});
+  [1,-1].forEach(sd=>{const pn=flat(new T3.PlaneGeometry(0.055,0.26),c.trim,{side:T3.DoubleSide});pn.position.set(0,0.07,sd*0.33*b);torso.add(pn);});
   }else{ // hem rib, kangaroo pocket, chest print
     const dk=new T3.Color(c.hoodie).multiplyScalar(0.86).getHex();
     const hem=M(new T3.TorusGeometry(0.392*b,0.034,8,36),dk,0.012);hem.rotation.x=Math.PI/2;hem.scale.set(0.9,1,1);hem.position.y=-0.21;torso.add(hem);
@@ -1228,7 +1245,7 @@ function build(c){
   rig.tail.k=c.tailK||1;rig.tail.wag=c.tailWag||1;if(rig.tail.cols&&c.tailRL)rig.tail.cols.rl=c.tailRL;
   if(c.furTex){const sm=toon(c.skin),fm=furMat(c.skin,c.furTex);root.traverse(o=>{if(o.isMesh&&o.material===sm)o.material=fm;});}
   // shoulder caps: the shirt wraps over the top of each shoulder so the arm does not look pinned on
-  if(!c.hoodie||c.sleeveless){const sc=c.baggy&&c.hoodie?c.hoodie:c.jersey;[1,-1].forEach(sd=>{const R2=0.108*bA,TA=Math.PI*0.26;const g2=new T3.SphereGeometry(R2,20,8,0,Math.PI*2,0,TA);const cp=M(g2,sc,0.012);
+  if((!c.hoodie||c.sleeveless)&&!rig.tankV2){const sc=c.baggy&&c.hoodie?c.hoodie:c.jersey;[1,-1].forEach(sd=>{const R2=0.108*bA,TA=Math.PI*0.26;const g2=new T3.SphereGeometry(R2,20,8,0,Math.PI*2,0,TA);const cp=M(g2,sc,0.012);
     cp.position.set(0,0.4,sd*0.35*b);cp.rotation.x=-sd*0.5;torso.add(cp);const tr=M(new T3.TorusGeometry(R2*Math.sin(TA),0.014,6,20),c.trim,0.004);tr.rotation.x=Math.PI/2;tr.position.y=R2*Math.cos(TA);cp.add(tr);});}
   // seat: fills the crotch so the two leg cuffs read as one pair of shorts
   {const st=M(new T3.SphereGeometry(0.3*b,24,14),c.shorts,0.022);st.scale.set(0.8,0.62,1.02);st.position.y=-0.1;hips.children[0].add(st);rig.shortsOld.push(st);
