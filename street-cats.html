@@ -944,10 +944,10 @@ function build(c){
   // arms with mitten paws (thumb toward the front)
   const arm=(z,dark)=>{const b=bA;const g=new T3.Group();g.position.set(0,0.4,z);
     g.add(ball(0.105*b,c.skin,0));
-    g.add(limb(L.up,0.098*b,0.1*b,0.082*b,c.skin));
+    g.add(limb(L.up,0.097*b,0.094*b,0.075*b,c.skin));
     const el=new T3.Group();el.position.y=-L.up;g.add(el);
-    el.add(ball(0.082*b,c.skin,0));{const fl=limb(L.fore,0.08*b,0.088*b,0.07*b,c.skin);el.add(fl);if(PT){const gl=limb(L.fore*0.62,0.086*b,0.09*b,0.072*b,PT);gl.position.y=-L.fore*0.38;el.add(gl);}}
-    const wb=seg(0.07,0.082*b,0.08*b,c.band);wb.position.y=-L.fore+0.085;el.add(wb);
+    el.add(ball(0.076*b,c.skin,0));{const fl=limb(L.fore,0.076*b,0.087*b,0.061*b,c.skin);el.add(fl);if(PT){const gl=limb(L.fore*0.62,0.089*b,0.083*b,0.066*b,PT);gl.position.y=-L.fore*0.38;el.add(gl);}}
+    const wb=seg(0.07,0.071*b,0.069*b,c.band);wb.position.y=-L.fore+0.085;el.add(wb);
     if(z>0&&(!c.hoodie||c.sleeveless)){const sv=seg(0.13,0.09*b,0.084*b,c.sleeve);sv.position.y=0.02;el.add(sv);}
     if(c.hoodie&&!c.sleeveless){const s1=seg(L.up+0.06,0.135*b,0.118*b,c.hoodie);s1.position.y=0.05;g.add(s1);g.add(ball(0.12*b,c.hoodie));el.add(ball(0.112*b,c.hoodie));const s2=seg(L.fore-0.02,0.118*b,0.108*b,c.hoodie);s2.position.y=0.02;el.add(s2);const cf=seg(0.045,0.104*b,0.1*b,new T3.Color(c.hoodie).multiplyScalar(0.86).getHex());cf.position.y=-L.fore+0.02;el.add(cf);}
     if(c.longTee){const s1=sleeve(L.up*0.75*(c.teeLen||1),0.118*b*(c.teeW||1),0.112*b*(c.teeW||1),c.longTee);s1.position.y=0.05;g.add(s1);}
@@ -1075,6 +1075,8 @@ function build(c){
       for(let k=0;k<7;k++){const u=k/6,el=0.55-u*1.45,az=sd*(1.42+0.18*Math.sin(u*Math.PI));tuft(az,el,0.3+0.12*u,0.15,c.hair2,0.9+u*0.9);}
       for(let k=0;k<7;k++){const u=k/6,el=0.42-u*1.4,az=sd*(1.25+0.12*Math.sin(u*Math.PI));tuft(az,el,0.26+0.1*u,0.13,c.hair,1.0+u*1.0,1.0);}
       tuft(sd*1.05,0.8,0.16,0.08,c.hair,0.3);tuft(sd*1.75,0.62,0.24,0.13,c.hair2,0.6);tuft(sd*2.3,0.3,0.28,0.15,c.hair2,1.0);tuft(sd*2.6,-0.2,0.3,0.15,c.hair2,1.3);});
+    // back of the head: the mane hangs down behind
+    for(let k=0;k<11;k++){const u=k/10,az=Math.PI+(u-0.5)*2.4;for(const el of [0.35,-0.15,-0.6]){tuft(az+(el>0?0:0.1),el,0.3+(el<0?0.08:0),0.15,(k+(el>0?1:0))%2?c.hair2:c.hair,1.1+(el<0?0.6:0),0.95);}}
     // beard: points down over the chest
     for(let k=0;k<9;k++){const u=k/8-0.5,az=u*1.5,el=-0.95-0.12*Math.cos(u*Math.PI);tuft(az,el,0.5-Math.abs(u)*0.22,0.15,k%2?c.hair:c.hair2,2.2,0.96);}
     for(let k=0;k<5;k++){const u=k/4-0.5,az=u*0.9;tuft(az,-1.2,0.62-Math.abs(u)*0.2,0.14,c.hair,2.8,0.92);}
@@ -1236,6 +1238,13 @@ function build(c){
     const gem=flat(new T3.CircleGeometry(0.035,12),0xd23a3a);gem.position.set(0.287,0.29,0);gem.rotation.y=Math.PI/2;torso.add(gem);}
   if(c.ruff){const rc=c.ruffCol||c.muz;for(let k=-3;k<=3;k++){const tf=M(new T3.ConeGeometry(0.075,0.24-Math.abs(k)*0.02,8),rc,0.012);const a=k*0.3;tf.position.set(0.2*Math.cos(a)+0.03,0.43-Math.abs(k)*0.006,0.24*Math.sin(a));tf.rotation.z=Math.PI+0.5;tf.rotation.y=-a;torso.add(tf);}}
   if(c.elbowFur){[rig.armF,rig.armB].forEach(A=>{[0.02,0.09].forEach((y,i)=>{const tf=M(new T3.ConeGeometry(0.06,0.17,7),c.elbowFur,0.01);tf.position.set(-0.09*b,-y,0);tf.rotation.z=-1.2-i*0.3;A.el.add(tf);});});}
+  if(c.furArms){const fc=c.furArms,fd=c.furArmsDk||fc,cn=new T3.ConeGeometry(1,1,6,1);cn.translate(0,0.5,0);const rA=0.092*c.build*1.2*(c.limbK||1),LL=rig.L||{up:0.3,fore:0.28};
+    [rig.armF,rig.armB].forEach(A=>{const sz=Math.sign(A.g.position.z)||1;[[A.g,LL.up,0.035],[A.el,LL.fore,0.0]].forEach(([G,len,y0])=>{
+      [[0,1],[-0.75,0.66],[0.55,0.83],[-1,0.15]].forEach(([dx,dz],k)=>{for(let j=0;j<3;j++){const y=-y0-len*(0.18+0.3*j)-(k%2)*0.04;const d=V(dx,-0.9,dz*sz).normalize();
+        const t=M(cn,(j+k)%3===1?fd:fc,0.01);t.position.set(dx*rA*0.82,y,dz*sz*rA*0.82);t.quaternion.setFromUnitVectors(V(0,1,0),d);t.scale.set(0.05,0.1+0.02*((j+k)%2),0.04);G.add(t);}});});});}
+  if(c.headFluff){const fc=c.headFluff,cn=new T3.ConeGeometry(1,1,6,1);cn.translate(0,0.5,0);
+    for(let k=0;k<16;k++){const u=k/15,az=1.75+(Math.PI*2-3.5)*u,el=0.15+0.55*Math.sin(u*Math.PI);const q=onHead(R*0.97,az,el,0);const d=q.clone().normalize();d.x-=0.35;d.y-=0.25;d.normalize();
+      const t=M(cn,fc,0.012);t.position.copy(q);t.quaternion.setFromUnitVectors(V(0,1,0),d);t.scale.set(0.07,0.12+0.04*(k%2),0.05);hc.add(t);}}
   if(c.topTuft){[[0.5,1.0,0.22],[0.2,1.12,0.26],[-0.1,1.0,0.2]].forEach(a=>{const f=M(new T3.ConeGeometry(0.085,a[2],8),c.topTuft,0.014);const p=onHead(R*0.98,a[0],a[1],0);f.position.copy(p);f.lookAt(p.clone().multiplyScalar(2).add(new T3.Vector3(0.7,0.1,0)));f.rotateX(Math.PI/2);hc.add(f);});}
   // spin finger for the idle trick
   {const f=M(new T3.CylinderGeometry(0.022,0.026,0.12,8),c.skin,0.01);f.position.set(0.1,0.0,0);f.rotation.z=Math.PI/2;rig.armF.hand.add(f);f.visible=false;rig.finger=f;}
@@ -4229,7 +4238,7 @@ CHARS[3].band=null;CHARS[3].parts=(CHARS[3].parts||[]).filter(p=>p.t!=='headband
   Object.assign(CHARS[1],{torn:false,phones:null,scar:false,shortsLen:1.95,shortsW:1.18,beanieCuffK:1.9,beanieRib:true});
   // マヌル: ノースリーブ（腕はふわふわの毛）、黒の短パン
   const mn=o=>Object.assign(o,{longTee:null,sleeve:null,sleeveless:true,tuckTee:false,shorts:0x1b1b20});mn(CHARS[5]);mn(ED_PRESETS.manul.c);
-  [CHARS[5],ED_PRESETS.manul.c].forEach(o=>{o.ruffCol=0x9a9da3;o.parts=(o.parts||[]).map(p=>p.t==='cap'?Object.assign({},p,{cols:['#18181c','#dc6322','#c85a1e','#e8702a'],o:Object.assign({},p.o,{lift:0.1,tilt:0})}):p);o.cheekPuff=Object.assign({},o.cheekPuff,{tuft:true,col:0x80848b,lo:0xc9cacd,dark:0x4c4f55});});
+  [CHARS[5],ED_PRESETS.manul.c].forEach(o=>{o.ruffCol=0x9a9da3;o.furArms=0x8a8e95;o.furArmsDk=0x4c4f55;o.headFluff=0x80848b;o.parts=(o.parts||[]).map(p=>p.t==='cap'?Object.assign({},p,{cols:['#18181c','#dc6322','#c85a1e','#e8702a'],o:Object.assign({},p.o,{lift:0.1,tilt:0})}):p);o.cheekPuff=Object.assign({},o.cheekPuff,{tuft:true,col:0x80848b,lo:0xc9cacd,dark:0x4c4f55});});
   // スモーク: 脚のスリーブなし（膝丈ショーツ）
   CHARS[2].parts=(CHARS[2].parts||[]).filter(p=>p.t!=='sleeve');CHARS[2].shortsLen=1.12;
 })();
