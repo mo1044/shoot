@@ -840,7 +840,7 @@ const FURM={};function furMat(col,o){const key=col+'|'+JSON.stringify(o);if(FURM
 function build(c){
   const b=c.build, rig={};const L={thigh:LEG.thigh*(c.legK||1),shin:LEG.shin*(c.legK||1),up:ARM.up*(c.armK||1),fore:ARM.fore*(c.armK||1)};rig.L=L;
   const PT=c.point,faceCol=PT||c.skin,earCol=c.earCol||PT||c.skin,handCol=c.mitt||PT||c.skin,foreCol=PT||c.skin,tailCol=c.tailCol||PT||c.skin,tipCol=c.tailTip||tailCol;
-  const root=new T3.Group(); rig.root=root;
+  const root=new T3.Group(); rig.root=root;root.userData.isChar=true;
   const hips=new T3.Group(); root.add(hips); rig.hips=hips;
   // shorts (waist) — each leg gets its own cuff below
   const sh=smoothLathe([new T3.Vector2(0.292*b,-0.14),new T3.Vector2(0.298*b,-0.08),new T3.Vector2(0.288*b,0),new T3.Vector2(0.272*b,0.06)],40);
@@ -3503,6 +3503,59 @@ function profileHTML(i){const P=PROFILE[i];if(!P)return '';
   return `<details class="prof"><summary>PROFILE</summary><div class="pg"><span>猫種</span><b>${BREED_JA[i]||"ミックス"}</b><span>出身</span><b>${P.from}</b><span>身長</span><b>${P.ht}</b><span>好き</span><b>${P.like}</b><span>苦手</span><b>${P.hate}</b></div><p>「${P.say}」</p><p class="bio">${P.bio}</p></details>`;}
 
 /* ---------------- main loop ---------------- */
+/* ================= SCREEN-SPACE CHARACTER OUTLINES =================
+   Replaces the per-part inverted hulls on characters (uneven weights, doubled lines where parts overlap,
+   broken lines at open tube ends). Characters' solid meshes are drawn once more into a small normal+depth
+   buffer, and a full-screen pass draws one clean line of even width along the silhouette, where one part
+   passes in front of another, and at sharp creases (head on body, ears, paws). */
+const OL={on:true,layer:7,occ:8,rt:null,px:1.9};
+const OL_OCC=new T3.MeshBasicMaterial({color:0x000000});
+const OL_HULL_OFF=new T3.MeshBasicMaterial({visible:false});
+const OL_NMAT=new T3.MeshNormalMaterial({skinning:true});
+function olIsHull(m){return m===outlineMat||(m.isMeshBasicMaterial&&m.side===T3.BackSide&&(m.color.getHex()===OUT||m.color.getHex()===0x111114));}
+function olWalk(o,inChar){inChar=inChar||(o.userData&&o.userData.isChar);
+  if(inChar&&o.isMesh&&!o.userData.olt){o.userData.olt=1;const m=o.material;
+    if(m&&!Array.isArray(m)){
+      if(olIsHull(m)){o.userData.olHull=m;o.material=OL_HULL_OFF;}
+      else if((m.isMeshToonMaterial||m.isMeshStandardMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial)&&!m.transparent&&m.side!==T3.BackSide&&!m.__fur)o.layers.enable(OL.layer);}}
+  const ch=o.children;for(let i=0;i<ch.length;i++)olWalk(ch[i],inChar);}
+function olInit(w,h){
+  const rt=new T3.WebGLRenderTarget(w,h,{minFilter:T3.NearestFilter,magFilter:T3.NearestFilter,format:T3.RGBAFormat,depthBuffer:true});
+  rt.depthTexture=new T3.DepthTexture(w,h);rt.depthTexture.type=T3.UnsignedIntType;OL.rt=rt;
+  OL.qs=new T3.Scene();OL.qc=new T3.OrthographicCamera(-1,1,1,-1,0,1);
+  OL.qm=new T3.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,
+    uniforms:{tN:{value:rt.texture},tD:{value:rt.depthTexture},res:{value:new T3.Vector2(w,h)},px:{value:2},cn:{value:camera.near},cf:{value:camera.far},col:{value:new T3.Color(OUT)}},
+    vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}',
+    fragmentShader:`uniform sampler2D tN,tD;uniform vec2 res;uniform float px,cn,cf;uniform vec3 col;varying vec2 vUv;
+      float lin(float d){float z=d*2.0-1.0;return 2.0*cn*cf/(cf+cn-z*(cf-cn));}
+      float edgeAt(vec2 uv0,float r){vec4 c0=texture2D(tN,uv0);if(c0.a>0.5&&c0.b<0.25)return 0.0;float a0=c0.a;float d0=a0>0.5?lin(texture2D(tD,uv0).x):1e4;vec3 n0=c0.xyz*2.0-1.0;
+        float sil=0.0,cnt=0.0;
+        for(int i=0;i<12;i++){float ang=float(i)*0.523599;vec2 uv=uv0+vec2(cos(ang),sin(ang))*r/res;vec4 c=texture2D(tN,uv);
+          if(c.a<0.5||c.b<0.25)continue;
+          if(a0<0.5){sil+=1.0;continue;}
+          float d=lin(texture2D(tD,uv).x);float gap=d0-d;float th=0.011*d;
+          float f=smoothstep(th,th*1.6,gap);
+          vec3 n=c.xyz*2.0-1.0;if(gap>-th*0.3)f=max(f,smoothstep(0.55,0.75,1.0-dot(n,n0)));
+          cnt+=f;}
+        // silhouette: any covered neighbour; inner lines: need a run of neighbours (kills single-pixel speckle)
+        return max(clamp(sil*0.75,0.0,1.0),smoothstep(1.4,3.2,cnt));}
+      void main(){float e=0.65*edgeAt(vUv,px)+0.35*edgeAt(vUv,px*0.6);if(e<0.02)discard;gl_FragColor=vec4(col,clamp(e*1.2,0.0,1.0));}`});
+  const q=new T3.Mesh(new T3.PlaneGeometry(2,2),OL.qm);q.frustumCulled=false;OL.qs.add(q);}
+const OL_SZ=new T3.Vector2();
+function drawScene(){
+  renderer.render(scene,camera);
+  if(!OL.on)return;
+  olWalk(scene,false);if(typeof ballG!=='undefined')ballG.traverse(o=>{if(o.isMesh)o.layers.enable(OL.occ);});
+  renderer.getDrawingBufferSize(OL_SZ);const w=OL_SZ.x|0,h=OL_SZ.y|0;
+  if(!OL.rt)olInit(w,h);else if(OL.rt.width!==w||OL.rt.height!==h){OL.rt.setSize(w,h);OL.qm.uniforms.res.value.set(w,h);}
+  OL.qm.uniforms.px.value=OL.px*renderer.getPixelRatio();OL.qm.uniforms.cn.value=camera.near;OL.qm.uniforms.cf.value=camera.far;
+  const bg=scene.background,mask=camera.layers.mask,cc=renderer.getClearColor(new T3.Color()),ca=renderer.getClearAlpha();
+  scene.background=null;scene.overrideMaterial=OL_NMAT;camera.layers.set(OL.layer);
+  renderer.setRenderTarget(OL.rt);renderer.setClearColor(0x000000,0);renderer.clear(true,true,false);renderer.render(scene,camera);
+  scene.overrideMaterial=OL_OCC;camera.layers.set(OL.occ);renderer.render(scene,camera);
+  scene.overrideMaterial=null;scene.background=bg;camera.layers.mask=mask;renderer.setClearColor(cc,ca);renderer.setRenderTarget(null);
+  const ac=renderer.autoClear;renderer.autoClear=false;renderer.render(OL.qs,OL.qc);renderer.autoClear=ac;}
+
 function frame(now){
   if(window.__hold){lastNow=now;requestAnimationFrame(frame);return;}
   rdt=Math.min(0.05,(now-lastNow)/1000);lastNow=now;
@@ -3511,7 +3564,7 @@ function frame(now){
   for(const a of A)if(a)updActor(a);
   for(const f of FRAME_HOOKS)f(rdt*TS);
   updBall();updNet();updParts();updCam();drawGauge();
-  renderer.render(scene,camera);
+  drawScene();
   requestAnimationFrame(frame);
 }
 /* ---- tessellation caps for character parts (keeps toon look, ~half the triangles) ---- */
@@ -5901,7 +5954,7 @@ $('bTut').addEventListener('click',()=>startTutorial());
 window.__A0=()=>A[0];window.__B=()=>B.p;
 titleScreen();
 requestAnimationFrame(frame);
-window.__SC={get BGM(){return BGM;},get AC(){return AC;},MERGE,renderer,startTutorial,TUT_STEPS,get B(){return B;},getA2:()=>A,FRAME_HOOKS,RIM,MOTION,ED_PRESETS,ED_VIEWS,edCam,AM,AS,startAction,actOff,openEditor,ED,CHARS,ROSTER,CAM,PL,partDefaults,setFace,initActors,camCut,V3:(x,y,z)=>new T3.Vector3(x,y,z),setPix:v=>{PIX=v;applyPix();},ach,TR,DP,ST,STORIES,SAVE,askZone,relabelActs,moveZone,setZoneGeom,get ZONE(){return ZONE;},get WIN(){return WIN_SCORE;},GM,ladderMatch,big,callout,banner,endMatch,solveReach,DUNKP,RIM,askTell,showTellView,get G(){return G;},chainTap,moveChain,readChain,autoChain,doMove,impact,dribPose,DEFEND,M2,get A(){return A;},B,CAM,gaugeTap,startMatch,seqDrive,seqShot,seqFake,setupPossession,PLAYF,PLAYCAMS,camTo,SHOTS,setMode:m=>{mode=m;},step:dt=>{rdt=dt;gt+=dt;runTimers();for(const a of A)if(a)updActor(a);updBall();updCam();renderer.render(scene,camera);}};
+window.__SC={get BGM(){return BGM;},get AC(){return AC;},MERGE,renderer,startTutorial,TUT_STEPS,get B(){return B;},getA2:()=>A,FRAME_HOOKS,RIM,MOTION,ED_PRESETS,ED_VIEWS,edCam,AM,AS,startAction,actOff,openEditor,ED,CHARS,ROSTER,CAM,PL,partDefaults,setFace,initActors,camCut,V3:(x,y,z)=>new T3.Vector3(x,y,z),setPix:v=>{PIX=v;applyPix();},ach,TR,DP,ST,STORIES,SAVE,askZone,relabelActs,moveZone,setZoneGeom,get ZONE(){return ZONE;},get WIN(){return WIN_SCORE;},GM,ladderMatch,big,callout,banner,endMatch,solveReach,DUNKP,RIM,askTell,showTellView,get G(){return G;},chainTap,moveChain,readChain,autoChain,doMove,impact,dribPose,DEFEND,M2,get A(){return A;},B,CAM,gaugeTap,startMatch,seqDrive,seqShot,seqFake,setupPossession,PLAYF,PLAYCAMS,camTo,SHOTS,setMode:m=>{mode=m;},step:dt=>{rdt=dt;gt+=dt;runTimers();for(const a of A)if(a)updActor(a);updBall();updCam();drawScene();}};
 })();
 
 </script>
