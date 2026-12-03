@@ -1101,11 +1101,8 @@ function build(c){
   if(c.style==='curly'){rig.ears.forEach(e=>{e.g.position.multiplyScalar(1.22);e.g.position.y+=0.06;e.g.scale.setScalar(1.08);});}
   if(c.torn){const ear=hc.children[hc.children.length-2];ear.scale.set(1,0.78,1);ear.rotateZ(0.25);}
   // ---- street gear
-  if(c.cap){const capG=new T3.Group();const TH=c.capFwd?1.22:1.5;if(c.capFwd){const w=new T3.Group();w.rotation.y=Math.PI;hc.add(w);capG.rotation.z=0.62;capG.position.y=0.02;w.add(capG);}else{capG.rotation.z=0.5;hc.add(capG);}
-    const dome=M(new T3.SphereGeometry(R*1.08,32,16,0,Math.PI*2,0,TH),c.cap,0.024);capG.add(dome);
-    const band=M(new T3.CylinderGeometry(R*1.085*Math.sin(TH),R*1.085*Math.sin(TH),0.07,32,1,true),new T3.Color(c.cap).multiplyScalar(0.7).getHex(),0.012);band.position.y=R*1.08*Math.cos(TH)+0.03;capG.add(band);
-    const brim=M(new T3.CylinderGeometry(0.34,0.34,0.04,24,1,false,Math.PI,Math.PI),c.brim,0.016);brim.scale.set(1.15,1,1);brim.position.set(-R*0.98,R*1.08*Math.cos(TH)+0.05,0);brim.rotation.z=-0.18;capG.add(brim);
-    const btn=ball(0.04,c.cap,0.01);btn.position.y=R*1.07;capG.add(btn);}
+  if(c.cap){const hx=v=>'#'+new T3.Color(v).getHexString();const cc=hx(c.cap),cb=hx(c.brim!=null?c.brim:c.cap);
+    const capG=PL.cap.b({cols:[cc,cb,c.capBand!=null?hx(c.capBand):shadeHex(cc,0.7),'#ffffff'],o:{back:!c.capFwd,tilt:c.capFwd?-12:14,curve:1,logo:'',lift:-0.01}},R);capG.userData.legacyCap=1;hc.add(capG);}
   if(c.beanie){const bg=new T3.Group();bg.rotation.z=0.2;bg.scale.set(1.0,1.2,1.0);bg.position.y=-0.02;hc.add(bg);
     bg.add(M(deformHead(new T3.SphereGeometry(R*1.075,40,20,0,Math.PI*2,0,1.3)),c.beanie,0.022));
     const cuffG=deformHead(new T3.SphereGeometry(R*1.14,40,8,0,Math.PI*2,1.0,0.42));bg.add(M(cuffG,new T3.Color(c.beanie).multiplyScalar(0.9).getHex(),0.02));
@@ -3910,24 +3907,42 @@ PL.chain=Object.assign({},PL.chain,{o:{len:['長さ','num',1,0.6,1.6,0.05],th:['
 /* ---- cap with panels, curved brim, button, strap ---- */
 PL.cap=Object.assign({},PL.cap,{cols:['本体','ツバ','ツバ裏・帯','ロゴ'],d:['#1a1a1e','#c8303a','#c8303a','#ffffff'],
  o:{back:['後ろ向き','bool',true],tilt:['傾き','num',16,-30,60,1],logo:['ロゴ文字','str',''],curve:['ツバのカーブ','num',1,0,2,0.05]},
- b(P,R){const g=new T3.Group(),t=new T3.Group();g.add(t);const TH=P.o.back?1.42:1.28,RR=R*1.085,c0=P.cols[0]||'#1a1a1e',c1=P.cols[1]||c0,c2=P.cols[2]||c1;
-  t.add(PM(new T3.SphereGeometry(RR,40,18,0,Math.PI*2,0,TH),c0,0.024));
-  const seamC=shadeHex(c0,0.62);for(let k=0;k<6;k++){const ph=k/6*Math.PI*2+Math.PI/6,pts=[];for(let i=0;i<=10;i++){const th2=TH*i/10;pts.push(V(Math.sin(th2)*Math.cos(ph)*RR*1.004,Math.cos(th2)*RR*1.004,Math.sin(th2)*Math.sin(ph)*RR*1.004));}
-    t.add(new T3.Mesh(new T3.TubeGeometry(new T3.CatmullRomCurve3(pts),12,0.006,4,false),toon(colN(seamC))));}
-  const yb=Math.cos(TH)*RR;const sw=PM(new T3.CylinderGeometry(Math.sin(TH)*RR*0.985,Math.sin(TH)*RR*0.99,0.05,40,1,true),c2,0);sw.position.y=yb+0.025;t.add(sw);
-  const bt=PM(new T3.SphereGeometry(0.04,12,8),c0,0.01);bt.position.y=RR;t.add(bt);
-  // curved brim: a fan of quads bent down at the sides
-  const bw=0.62,bl=0.36,cu=0.09*P.o.curve,pos=[],idx=[],N=16,M=4;for(let i=0;i<=N;i++){const a=-Math.PI/2+Math.PI*i/N;for(let j=0;j<=M;j++){const r=j/M;const x=Math.cos(a)*(Math.sin(TH)*RR*0.98+bl*r)*(1),z=Math.sin(a)*(bw/2+0.06)*(0.85+0.15*r)*1.35;
-      pos.push(x,yb+0.02-cu*Math.pow(Math.sin(a),2)*(0.4+r)-0.04*r,z);}}
-  for(let i=0;i<N;i++)for(let j=0;j<M;j++){const a=i*(M+1)+j,b=a+M+1;idx.push(a,a+1,b,b,a+1,b+1);}
-  const bg=new T3.BufferGeometry();bg.setAttribute('position',new T3.Float32BufferAttribute(pos,3));bg.setIndex(idx);bg.computeVertexNormals();
-  const top=PM(bg,c1,0.014);top.children[0].material=new T3.MeshToonMaterial({color:colN(c1),gradientMap:grad,side:T3.DoubleSide});t.add(top);const under=bg.clone();under.translate(0,-0.02,0);const um=new T3.Mesh(under,new T3.MeshToonMaterial({color:colN(c2),gradientMap:grad,side:T3.DoubleSide}));t.add(um);
-  const rim=[];for(let i=0;i<=N;i++){const k=(i*(M+1)+M)*3;rim.push(V(pos[k],pos[k+1]-0.011,pos[k+2]));}t.add(PM(new T3.TubeGeometry(new T3.CatmullRomCurve3(rim),24,0.013,6,false),c1,0.006));
+ b(P,R){const g=new T3.Group(),t=new T3.Group();g.add(t);const RR=R*1.085,c0=P.cols[0]||'#1a1a1e',c1=P.cols[1]||c0,c2=P.cols[2]||c1;
+  /* crown: 6-panel dome, front panels structured (taller), sloping lower toward the back, slightly squared top */
+  const TF=1.24,TB=1.5;const thE=ph=>TF+(TB-TF)*(1-Math.cos(ph))*0.5;
+  const cp=(ph,s,o)=>{const th=s*thE(ph),fr=Math.max(0,Math.cos(ph));const sq=1+0.05*Math.pow(Math.sin(th*1.6),2)*(th<1.96?1:0);
+    const r=RR*(sq+0.03*fr*fr*Math.sin(Math.min(Math.PI,s*Math.PI*1.1))+(o||0));return V(Math.sin(th)*Math.cos(ph)*r,Math.cos(th)*r*0.97,Math.sin(th)*Math.sin(ph)*r);};
+  const NP=48,NS=16,cpos=[],cid=[];for(let i=0;i<=NP;i++){const ph=i/NP*Math.PI*2;for(let j=0;j<=NS;j++){const v=cp(ph,j/NS);cpos.push(v.x,v.y,v.z);}}
+  for(let i=0;i<NP;i++)for(let j=0;j<NS;j++){const a=i*(NS+1)+j,b=a+NS+1;cid.push(a,b,a+1,a+1,b,b+1);}
+  const cg=new T3.BufferGeometry();cg.setAttribute('position',new T3.Float32BufferAttribute(cpos,3));cg.setIndex(cid);cg.computeVertexNormals();
+  const crown=PM(cg,c0,0.024);crown.children[0].material=new T3.MeshToonMaterial({color:colN(c0),gradientMap:grad,side:T3.DoubleSide});t.add(crown);
+  const seamC=shadeHex(c0,0.6);for(let k=0;k<6;k++){const ph=k/6*Math.PI*2+Math.PI/6,pts=[];for(let i=1;i<=12;i++)pts.push(cp(ph,i/12*0.97,0.004));
+    t.add(new T3.Mesh(new T3.TubeGeometry(new T3.CatmullRomCurve3(pts),14,0.0055,4,false),toon(colN(seamC))));}
+  /* top stitching ring, sweatband edge */
+  const ring=(s,o)=>{const p=[];for(let i=0;i<48;i++)p.push(cp(i/48*Math.PI*2,s,o));return new T3.CatmullRomCurve3(p,true);};
+  t.add(new T3.Mesh(new T3.TubeGeometry(ring(1,-0.006),64,0.016,6,true),toon(colN(shadeHex(c2,0.7)))));
+  const bt=PM(new T3.SphereGeometry(0.038,12,8),c0,0.01);bt.scale.y=0.55;bt.position.copy(cp(0,0,0.002));t.add(bt);
+  /* snapback opening + strap at the back */
+  {const pts=[];for(let i=0;i<=12;i++){const a=i/12*Math.PI;pts.push(cp(Math.PI+Math.cos(a)*0.34,1-Math.sin(a)*0.2,0.006));}
+   t.add(new T3.Mesh(new T3.TubeGeometry(new T3.CatmullRomCurve3(pts),24,0.012,5,false),toon(colN(shadeHex(c0,0.55)))));
+   const sp=PM(new T3.BoxGeometry(0.03,0.045,0.2),c2,0.008);const q=cp(Math.PI,0.97,0.01);sp.position.copy(q);sp.rotation.z=-(Math.PI/2-thE(Math.PI))*0.9;t.add(sp);}
+  /* brim: solid D-shaped bill, attached along the crown edge, curved down at the sides, slight downward pitch */
+  const cu=0.05+0.075*(P.o.curve==null?1:P.o.curve),BL=R*0.6,TK=0.024,NU=36,NR=8,top=[],bot=[];
+  for(let i=0;i<=NU;i++){const u=-1+2*i/NU,ph=u*1.22,e=cp(ph,1,-0.012),w=Math.sqrt(Math.max(0,1-u*u));
+    for(let j=0;j<=NR;j++){const r=j/NR,L=BL*Math.pow(w,0.7)*r;
+      const x=e.x+L*0.99,z=e.z*(1+0.1*r*w),y=e.y-L*0.07-cu*u*u*(0.25+r)*1.1+0.004;top.push(x,y,z);bot.push(x,y-TK*(1-0.35*r),z);}}
+  const mk=(arr,flip)=>{const ix=[];for(let i=0;i<NU;i++)for(let j=0;j<NR;j++){const a=i*(NR+1)+j,b=a+NR+1;if(flip)ix.push(a,a+1,b,b,a+1,b+1);else ix.push(a,b,a+1,a+1,b,b+1);}
+    const gg=new T3.BufferGeometry();gg.setAttribute('position',new T3.Float32BufferAttribute(arr,3));gg.setIndex(ix);gg.computeVertexNormals();return gg;};
+  const bTop=PM(mk(top,false),c1,0.014);t.add(bTop);t.add(new T3.Mesh(mk(bot,true),toon(colN(c2))));
+  /* rounded outer edge closing the bill */
+  const ed=[];for(let i=0;i<=NU;i++){const k=(i*(NR+1)+NR)*3;ed.push(V(top[k],(top[k+1]+bot[k+1])/2,top[k+2]));}
+  t.add(PM(new T3.TubeGeometry(new T3.CatmullRomCurve3(ed),40,TK*0.36,6,false),c1,0.006));
   if(P.o.logo){const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d');x.textAlign='center';x.textBaseline='middle';x.font='900 96px "Dela Gothic One","Arial Black",sans-serif';
     x.lineWidth=10;x.strokeStyle='#00000088';x.strokeText(String(P.o.logo).slice(0,2),64,70);x.fillStyle=P.cols[3]||'#ffffff';x.fillText(String(P.o.logo).slice(0,2),64,70);
-    const lg=new T3.Mesh(new T3.SphereGeometry(RR*1.01,16,8,-0.35,0.7,0.65,0.55),new T3.MeshBasicMaterial({map:new T3.CanvasTexture(cv),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
-    lg.rotation.y=Math.PI;t.add(lg);}
-  if(P.o.back){const sp=PM(new T3.BoxGeometry(0.03,0.05,0.16),c2,0.008);sp.position.set(-Math.sin(TH)*RR*0.98,yb+0.07,0);t.add(sp);}
+    const lp=[],lu=[],li=[],NA=8;for(let i=0;i<=NA;i++){const ph=0.38-0.76*i/NA;for(let j=0;j<=NA;j++){const s=0.42+0.42*j/NA,v=cp(ph,s,0.008);lp.push(v.x,v.y,v.z);lu.push(i/NA,1-j/NA);}}
+    for(let i=0;i<NA;i++)for(let j=0;j<NA;j++){const a=i*(NA+1)+j,b=a+NA+1;li.push(a,b,a+1,a+1,b,b+1);}
+    const lg0=new T3.BufferGeometry();lg0.setAttribute('position',new T3.Float32BufferAttribute(lp,3));lg0.setAttribute('uv',new T3.Float32BufferAttribute(lu,2));lg0.setIndex(li);
+    t.add(new T3.Mesh(lg0,new T3.MeshBasicMaterial({map:new T3.CanvasTexture(cv),transparent:true,depthWrite:false,side:T3.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2})));}
   t.rotation.z=(P.o.tilt||0)*DEG*(P.o.back?-1:1);if(P.o.back)g.rotation.y=Math.PI;else t.position.y=0.03+(P.o.lift||0);return g;}});
 /* ---- bucket hat: stitched brim ---- */
 const _bucket=PL.bucket.b;PL.bucket=Object.assign({},PL.bucket,{b(P,R){const g=_bucket(P,R);const y0=R*1.08*Math.cos(1.25)*0.92*P.o.depth;const sc=shadeHex(P.cols[1]||'#3e4a2a',0.7);
