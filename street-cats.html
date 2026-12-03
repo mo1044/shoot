@@ -783,7 +783,17 @@ function M(geo,col,th){const g=new T3.Group();g.add(new T3.Mesh(geo,toon(col)));
 function flat(geo,col,opts){return new T3.Mesh(geo,new T3.MeshBasicMaterial(Object.assign({color:col},opts||{})));}
 
 /* limb segment hanging down from its joint (pivot at top) */
-function seg(len,r0,r1,col){const g=new T3.CylinderGeometry(r0,r1,len,24,1,true);g.translate(0,-len/2,0);return M(g,col);}
+/* open tube ends showed the black outline shell through the opening (limbs looked like sticks in black holes):
+   each tube gets a shaded inner floor just inside its lower opening, in a deep tone of its own colour */
+const SEG_IN={};function segInner(col){if(!SEG_IN[col])SEG_IN[col]=new T3.MeshBasicMaterial({color:new T3.Color(col).multiplyScalar(0.38),side:T3.DoubleSide});return SEG_IN[col];}
+function seg(len,r0,r1,col){const g=new T3.CylinderGeometry(r0,r1,len,24,1,true);g.translate(0,-len/2,0);const m=M(g,col);
+  const fl=new T3.Mesh(new T3.CircleGeometry(r1*0.985,24),segInner(col));fl.rotation.x=-Math.PI/2;fl.position.y=-len+Math.min(0.012,len*0.25);m.add(fl);return m;}
+/* T-shirt sleeve hanging from the shoulder: open cuff below, rounded cap on top (a flat-cut tube read as a box from the side) */
+function sleeve(len,rTop,rBot,col){const pts=[new T3.Vector2(rBot*1.03,-len),new T3.Vector2(rBot,-len*0.8)];
+  for(let i=1;i<=6;i++){const t=i/6;pts.push(new T3.Vector2(rBot+(rTop-rBot)*Math.sin(t*Math.PI/2),-len*0.8+len*0.8*t));}
+  for(let k=1;k<=8;k++){const a=k/8*Math.PI/2;pts.push(new T3.Vector2(Math.max(0.001,rTop*Math.cos(a)),rTop*0.75*Math.sin(a)));}
+  const m=M(new T3.LatheGeometry(pts,28),col);const fl=new T3.Mesh(new T3.CircleGeometry(rBot*1.01,24),segInner(col));fl.rotation.x=-Math.PI/2;fl.position.y=-len+0.01;m.add(fl);return m;}
+
 function ball(r,col,th){return M(new T3.SphereGeometry(r,28,20),col,th);}
 /* rounded, slightly bulging limb hanging from its joint (lathe profile listed bottom→top) */
 function limb(len,rTop,rMid,rBot,col){const pts=[];for(let k=0;k<6;k++){const a=-Math.PI/2+k/6*Math.PI/2;pts.push(new T3.Vector2(Math.max(0.0005,rBot*Math.cos(a)),-len+rBot*Math.sin(a)));}
@@ -888,7 +898,7 @@ function build(c){
     const wb=seg(0.07,0.082*b,0.08*b,c.band);wb.position.y=-L.fore+0.085;el.add(wb);
     if(z>0&&(!c.hoodie||c.sleeveless)){const sv=seg(0.13,0.09*b,0.084*b,c.sleeve);sv.position.y=0.02;el.add(sv);}
     if(c.hoodie&&!c.sleeveless){const s1=seg(L.up+0.06,0.135*b,0.118*b,c.hoodie);s1.position.y=0.05;g.add(s1);g.add(ball(0.12*b,c.hoodie));el.add(ball(0.112*b,c.hoodie));const s2=seg(L.fore-0.02,0.118*b,0.108*b,c.hoodie);s2.position.y=0.02;el.add(s2);const cf=seg(0.045,0.104*b,0.1*b,new T3.Color(c.hoodie).multiplyScalar(0.86).getHex());cf.position.y=-L.fore+0.02;el.add(cf);}
-    if(c.longTee){const s1=seg(L.up*0.75*(c.teeLen||1),0.135*b*(c.teeW||1),0.125*b*(c.teeW||1),c.longTee);s1.position.y=0.05;g.add(s1);}
+    if(c.longTee){const s1=sleeve(L.up*0.75*(c.teeLen||1),0.135*b*(c.teeW||1),0.125*b*(c.teeW||1),c.longTee);s1.position.y=0.05;g.add(s1);}
     if(c.stripe&&!c.hoodie){[0.06,0.12].forEach(y=>{const rr=seg(0.022,0.091*b,0.09*b,c.stripe);rr.position.y=-y;el.add(rr);});}
     const hand=new T3.Group();hand.position.y=-L.fore-0.04;el.add(hand);
     const palm=ball(0.108*b,handCol);palm.scale.set(1,1.1,0.98);hand.add(palm);
@@ -1147,7 +1157,7 @@ function build(c){
   if(c.hoodie){
     [-1,1].forEach(sd=>{const dr=seg(0.26,0.012,0.012,0xe8e8ee);dr.position.set(0.14,0.44,sd*0.09);torso.add(dr);const tip=ball(0.022,0xe8e8ee,0.006);tip.position.set(0.14,0.17,sd*0.09);torso.add(tip);});
     const hb=M(new T3.LatheGeometry([new T3.Vector2(0.335*b,-0.2),new T3.Vector2(0.33*b,-0.12),new T3.Vector2(0.322*b,-0.06)],24),c.hoodie,0.014);hb.scale.set(0.84,1,1);torso.add(hb);}
-  if(c.longTee){const lt=M(new T3.LatheGeometry([new T3.Vector2(0.33*b,-0.36),new T3.Vector2(0.33*b,-0.2),new T3.Vector2(0.325*b,-0.08)],24),c.longTee,0.014);lt.scale.set(0.84,1,1);torso.add(lt);}
+  if(c.longTee){const SLt=c.shortsLen||1,rT=Math.max(0.365*b,(0.152*b*(c.hipK||1)+0.2*bL*(c.shortsW||1)*(1+0.06*(SLt-1)))/(c.widthK||1)+0.035);const lt=M(new T3.LatheGeometry([new T3.Vector2(rT,-0.36),new T3.Vector2(rT*0.96,-0.2),new T3.Vector2(0.305*b,-0.06)],24),c.longTee,0.014);lt.scale.set(0.84,1,1);torso.add(lt);}
   if(c.bigChain&&c.baggy){const ch=M(new T3.TorusGeometry(0.27,0.034,10,36),0xf2c040,0.01);ch.rotation.x=Math.PI/2;ch.rotation.y=-0.5;ch.position.set(0.06,0.42,0);torso.add(ch);
     const med=M(new T3.CylinderGeometry(0.08,0.08,0.03,20),0xf2c040,0.012);med.rotation.z=Math.PI/2;med.position.set(0.33,0.3,0);torso.add(med);}
   if(c.bigChain&&!c.baggy){const ch=M(new T3.TorusGeometry(0.2,0.034,10,36),0xf2c040,0.01);ch.rotation.x=Math.PI/2;ch.rotation.y=-0.6;ch.position.set(0.05,0.43,0);torso.add(ch);
